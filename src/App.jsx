@@ -920,6 +920,299 @@ function QuizMode({ speak, addStars, onExit }) {
   );
 }
 
+// ---------- Phonics 練習(短母音、家族字、sh/ch/th、魔法 e)----------
+// 只唸「整個字」,從不單獨唸字母音:合成語音唸不準 /k/ /æ/ 這種單獨的音(和注音符號一樣),
+// 所以 phonics 的功夫放在「字母」上——
+//   聽字選拼法:聽到 hat,從 hat / cat / bat 或 hat / hot / hit 裡選,選項只差一個字母
+//   看字選圖:看到 fox(不出聲),從 🦊 📦 🐂 裡選,自己把字拼讀出來
+// 答完把「不一樣的那個字母」標出來,再列出同一家族的字讓她點著聽。
+const PP_LEN = 8;
+const PP_KEY = "wordpop-phonics-practice";
+const w_ = (w, e = null) => ({ w, e });
+const PHONICS_PRACTICE = [
+  { key: "a", label: "短母音 a", hint: "cat・hat・cap", sets: [
+    [w_("cat", "🐱"), w_("hat", "🎩"), w_("bat", "🦇"), w_("rat", "🐀")],
+    [w_("can", "🥫"), w_("van", "🚐"), w_("man", "👨"), w_("pan", "🍳"), w_("fan")],
+    [w_("cap", "🧢"), w_("map", "🗺️"), w_("nap", "😴"), w_("tap", "🚰")],
+    [w_("bag", "👜"), w_("tag", "🏷️"), w_("rag")],
+  ] },
+  { key: "i", label: "短母音 i", hint: "pig・pin・zip", sets: [
+    [w_("pig", "🐷"), w_("dig", "⛏️"), w_("wig"), w_("big")],
+    [w_("pin", "📌"), w_("bin", "🗑️"), w_("win", "🏆"), w_("fin")],
+    [w_("zip", "🤐"), w_("lip", "👄"), w_("hip"), w_("dip")],
+    [w_("kid", "🧒"), w_("lid"), w_("hid")],
+  ] },
+  { key: "o", label: "短母音 o", hint: "dog・box・sock", sets: [
+    [w_("dog", "🐶"), w_("log", "🪵"), w_("hog", "🐗"), w_("fog", "🌫️")],
+    [w_("pot", "🍲"), w_("hot", "🔥"), w_("dot", "⚫"), w_("cot")],
+    [w_("box", "📦"), w_("fox", "🦊"), w_("ox", "🐂")],
+    [w_("sock", "🧦"), w_("lock", "🔒"), w_("rock", "🪨")],
+    [w_("mop"), w_("top"), w_("hop")],
+  ] },
+  { key: "u", label: "短母音 u", hint: "bug・sun・cup", sets: [
+    [w_("bug", "🐛"), w_("mug", "☕"), w_("jug", "🫙"), w_("hug", "🤗"), w_("rug")],
+    [w_("sun", "☀️"), w_("run", "🏃"), w_("bun"), w_("fun")],
+    [w_("cup", "🥤"), w_("pup", "🐶"), w_("up", "⬆️")],
+    [w_("nut", "🥜"), w_("hut", "🛖"), w_("cut", "✂️")],
+    [w_("tub", "🛁"), w_("cub"), w_("rub")],
+  ] },
+  { key: "e", label: "短母音 e", hint: "bed・hen・net", sets: [
+    [w_("bed", "🛏️"), w_("red", "🟥"), w_("fed")],
+    [w_("hen", "🐔"), w_("pen", "🖊️"), w_("ten", "🔟"), w_("men")],
+    [w_("net", "🥅"), w_("jet", "✈️"), w_("wet", "💦"), w_("pet", "🐕")],
+    [w_("leg", "🦵"), w_("peg"), w_("beg")],
+  ] },
+  { key: "mix", label: "五個短母音大混合", hint: "cat・cot・cut", sets: [
+    [w_("cat", "🐱"), w_("cot"), w_("cut", "✂️")],
+    [w_("bag", "👜"), w_("big"), w_("bug", "🐛"), w_("beg")],
+    [w_("pan", "🍳"), w_("pen", "🖊️"), w_("pin", "📌")],
+    [w_("hat", "🎩"), w_("hit"), w_("hot", "🔥"), w_("hut", "🛖")],
+    [w_("bed", "🛏️"), w_("bad"), w_("bud"), w_("bid")],
+    [w_("pot", "🍲"), w_("pet", "🐕"), w_("pit")],
+    [w_("sock", "🧦"), w_("sack"), w_("sick", "🤒")],
+    [w_("bat", "🦇"), w_("bit"), w_("but"), w_("bet")],
+    [w_("ten", "🔟"), w_("tin"), w_("tan")],
+  ] },
+  { key: "digraph", label: "sh・ch・th", hint: "ship・chip・bath", sets: [
+    [w_("ship", "🚢"), w_("chip", "🍟"), w_("sip")],
+    [w_("shop", "🏪"), w_("chop", "🪓"), w_("top")],
+    [w_("fish", "🐟"), w_("dish", "🍽️"), w_("wish", "🌠")],
+    [w_("chick", "🐤"), w_("thick"), w_("sick", "🤒")],
+    [w_("shell", "🐚"), w_("bell", "🔔"), w_("tell")],
+    [w_("sheep", "🐑"), w_("cheap"), w_("deep")],
+    [w_("bath", "🛁"), w_("bat", "🦇"), w_("bad")],
+    [w_("thin"), w_("chin"), w_("tin")],
+  ] },
+  { key: "magic", label: "魔法 e", hint: "cap → cape", sets: [
+    [w_("cape", "🦸"), w_("cap", "🧢"), w_("cop")],
+    [w_("kite", "🪁"), w_("kit"), w_("kid", "🧒")],
+    [w_("pine", "🌲"), w_("pin", "📌"), w_("pan", "🍳")],
+    [w_("tube", "🧪"), w_("tub", "🛁"), w_("tab")],
+    [w_("cube", "🧊"), w_("cub"), w_("cab")],
+    [w_("cane", "🦯"), w_("can", "🥫"), w_("cone", "🍦")],
+    [w_("note", "📝"), w_("not"), w_("nut", "🥜")],
+    [w_("hope"), w_("hop"), w_("hip")],
+  ] },
+];
+
+// 出一關的題目:每題的干擾選項都從「同一組」挑,所以只差一個字母(或差一個魔法 e)。
+// 奇數題盡量出「看字選圖」(那一組要有夠多帶圖的字),否則出「聽字選拼法」。
+function makePhonicsQuestions(level) {
+  const pool = level.sets.flatMap((set, si) => set.map((x) => ({ ...x, si })));
+  const targets = shuffle(pool).slice(0, PP_LEN);
+  return targets.map((tg, i) => {
+    const others = level.sets[tg.si].filter((x) => x.w !== tg.w);
+    let distract = null;
+    if (i % 2 === 1 && tg.e) {
+      const pics = shuffle(others.filter((x) => x.e));
+      if (pics.length >= 2) distract = pics.slice(0, 2);
+    }
+    const type = distract ? "pic" : "listen";
+    if (!distract) distract = shuffle(others).slice(0, 2);
+    return { type, ans: tg, opts: shuffle([tg, ...distract]), set: level.sets[tg.si] };
+  });
+}
+
+// 把「和其他選項不一樣」的字母標出來。從前面對齊或從後面對齊,只要有一邊對得上就算一樣:
+// fox / box / ox 只標 f,cat / cot / cut 只標中間,cape / cap / cop 標 a 和魔法 e
+const ppSameAt = (word, i, o) => o[i] === word[i] || o[o.length - (word.length - i)] === word[i];
+function PhonicsWord({ word, others, size = 44 }) {
+  return (
+    <span style={{ fontSize: size, fontWeight: 800, letterSpacing: 2 }}>
+      {[...word].map((ch, i) => {
+        const diff = others.some((o) => o !== word && !ppSameAt(word, i, o));
+        return <span key={i} style={{ color: diff ? T.pink : T.ink }}>{ch}</span>;
+      })}
+    </span>
+  );
+}
+
+function PhonicsPracticeMode({ speak, addStars }) {
+  const [best, setBest] = useState(() => loadProgress(PP_KEY));
+  const [lvIdx, setLvIdx] = useState(null);
+  const [qs, setQs] = useState([]);
+  const [qNo, setQNo] = useState(0);
+  const [picked, setPicked] = useState(null);
+  const [right, setRight] = useState(0);
+  const [done, setDone] = useState(false);
+
+  const level = lvIdx === null ? null : PHONICS_PRACTICE[lvIdx];
+  const q = qs[qNo];
+
+  const start = (i) => {
+    const l = PHONICS_PRACTICE[i];
+    const list = makePhonicsQuestions(l);
+    setLvIdx(i); setQs(list); setQNo(0); setPicked(null); setRight(0); setDone(false);
+    speak.prefetchMany?.(l.sets.flat().map((x) => x.w));
+  };
+
+  // 聽字選拼法:題目一出來就唸;看字選圖:不出聲,讓她自己讀
+  useEffect(() => {
+    if (!q || done || q.type !== "listen") return undefined;
+    const tm = setTimeout(() => speak(q.ans.w, { rate: 0.8 }), 400);
+    return () => clearTimeout(tm);
+  }, [q, done, speak]);
+
+  const pick = (o) => {
+    if (picked || !q) return;
+    setPicked(o.w);
+    const ok = o.w === q.ans.w;
+    if (ok) {
+      setRight((r) => r + 1);
+      addStars(1);
+      speak(q.ans.w, { rate: 0.85, onEnd: () => speak("Great job!", { rate: 1 }) });
+    } else {
+      speak(q.ans.w, { rate: 0.7 });
+    }
+  };
+
+  const next = () => {
+    if (qNo + 1 >= qs.length) {
+      const got = right;
+      const stars = got >= PP_LEN - 1 ? 3 : got >= PP_LEN - 3 ? 2 : 1;
+      setBest((prev) => {
+        const nb = { ...prev, [level.key]: Math.max(prev[level.key] || 0, stars) };
+        try { localStorage.setItem(PP_KEY, JSON.stringify(nb)); } catch { /* ignore */ }
+        return nb;
+      });
+      setDone(true);
+    } else {
+      setQNo(qNo + 1); setPicked(null);
+    }
+  };
+
+  // ----- 選關卡 -----
+  if (!level)
+    return (
+      <div style={{ textAlign: "center" }}>
+        <p style={{ color: T.sub, fontSize: 14, margin: "0 0 14px", lineHeight: 1.7 }}>
+          {t("聽整個字、看字母:選項只差一個字母,要靠「字母和聲音」才分得出來。")}
+        </p>
+        <div style={{ display: "grid", gap: 10 }}>
+          {PHONICS_PRACTICE.map((l, i) => {
+            const s = best[l.key] || 0;
+            return (
+              <button key={l.key} onClick={() => start(i)}
+                style={{
+                  display: "flex", alignItems: "center", gap: 12, textAlign: "left",
+                  background: T.card, border: `3px solid ${s ? T.green : "#E8E4FA"}`, borderRadius: 18,
+                  padding: "12px 14px", fontFamily: "inherit", cursor: "pointer",
+                  boxShadow: "0 4px 0 #E0DBF7",
+                }}>
+                <span style={{ fontSize: 15, fontWeight: 800, color: T.purple, minWidth: 26 }}>{i + 1}</span>
+                <span style={{ flex: 1 }}>
+                  <span style={{ display: "block", fontSize: 17, fontWeight: 800, color: T.ink }}>{t(l.label)}</span>
+                  <span style={{ display: "block", fontSize: 13, color: T.sub, marginTop: 2 }}>{l.hint}</span>
+                </span>
+                <span style={{ fontSize: 16, letterSpacing: 1 }}>
+                  {s === 3 ? "👑" : "⭐".repeat(s) || <span style={{ color: "#C9C4E8" }}>☆</span>}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+
+  // ----- 過關 -----
+  if (done) {
+    const stars = right >= PP_LEN - 1 ? 3 : right >= PP_LEN - 3 ? 2 : 1;
+    return (
+      <div style={{ textAlign: "center", padding: "16px 0" }}>
+        <div style={{ fontSize: 60 }}>{stars === 3 ? "👑" : "🎉"}</div>
+        <h2 style={{ color: T.ink, fontSize: 24, margin: "8px 0 4px" }}>{tf("{0}:答對 {1} / {2}", t(level.label), right, PP_LEN)}</h2>
+        <div style={{ fontSize: 30, margin: "6px 0 16px" }}>{"⭐".repeat(stars)}</div>
+        <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
+          <ChunkyButton color={T.purple} dark={T.purpleDark} onClick={() => start(lvIdx)}>{t("🔁 再玩一次")}</ChunkyButton>
+          {lvIdx + 1 < PHONICS_PRACTICE.length && (
+            <ChunkyButton color={T.pink} dark="#D14B7D" onClick={() => start(lvIdx + 1)}>{t("下一關 →")}</ChunkyButton>
+          )}
+          <ChunkyButton color="#B7B2D8" dark="#9A95BF" onClick={() => setLvIdx(null)}>{t("回關卡")}</ChunkyButton>
+        </div>
+      </div>
+    );
+  }
+
+  // ----- 作答 -----
+  const optWords = q.opts.map((o) => o.w);
+  const isRight = picked === q.ans.w;
+  return (
+    <div style={{ textAlign: "center" }}>
+      <div style={{ color: T.sub, fontWeight: 700, fontSize: 14, marginBottom: 10 }}>
+        {tf("{0}・第 {1} / {2} 題", t(level.label), qNo + 1, qs.length)}
+      </div>
+
+      <div style={{ background: T.card, borderRadius: 22, padding: "18px 14px", marginBottom: 14,
+        boxShadow: "0 5px 0 #E0DBF7" }}>
+        {q.type === "listen" ? (
+          <>
+            <div style={{ fontSize: 15, color: T.sub, fontWeight: 700 }}>{t("👂 聽聽看,是哪一個字?")}</div>
+            <div style={{ fontSize: 50, margin: "4px 0" }}>{picked ? (q.ans.e || "✅") : "👂"}</div>
+            <ChunkyButton color={T.yellow} dark={T.yellowDark} style={{ color: T.ink }}
+              onClick={() => speak(q.ans.w, { rate: 0.8 })}>{t("🔊 再聽一次")}</ChunkyButton>
+          </>
+        ) : (
+          <>
+            <div style={{ fontSize: 15, color: T.sub, fontWeight: 700 }}>{t("📖 自己讀讀看,是哪一張圖?")}</div>
+            <div style={{ margin: "6px 0 2px" }}><PhonicsWord word={q.ans.w} others={picked ? optWords : [q.ans.w]} size={56} /></div>
+          </>
+        )}
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: q.type === "pic" ? "1fr 1fr 1fr" : "1fr", gap: 10 }}>
+        {q.opts.map((o) => {
+          const isAns = o.w === q.ans.w;
+          let bg = T.card, bd = "#E8E4FA";
+          if (picked) {
+            if (isAns) { bg = "#E9FBEF"; bd = T.green; }
+            else if (o.w === picked) { bg = "#FFF7DA"; bd = T.yellow; }
+          }
+          return (
+            <button key={o.w} onClick={() => pick(o)} aria-label={o.w}
+              style={{
+                background: bg, border: `3px solid ${bd}`, borderRadius: 18,
+                padding: q.type === "pic" ? "14px 4px" : "12px 8px",
+                fontFamily: "inherit", color: T.ink, cursor: picked ? "default" : "pointer",
+                boxShadow: "0 5px 0 #E0DBF7", transition: "all .15s",
+              }}>
+              {q.type === "pic"
+                ? <span style={{ fontSize: 50 }}>{o.e}</span>
+                : <PhonicsWord word={o.w} others={picked ? optWords : [o.w]} size={36} />}
+            </button>
+          );
+        })}
+      </div>
+
+      {picked && (
+        <div style={{ marginTop: 14, background: isRight ? "#E9FBEF" : "#FFF7DA", borderRadius: 18,
+          padding: "12px 12px 14px" }}>
+          <div style={{ fontSize: 17, fontWeight: 800, color: isRight ? T.greenDark : "#8A6100" }}>
+            {isRight ? t("🎉 答對了!") : tf("是 {0} 喔", q.ans.w)}
+          </div>
+          <div style={{ fontSize: 13, color: T.sub, margin: "6px 0 8px" }}>{t("粉紅色是不一樣的字母。同一家的字,點點看:")}</div>
+          <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap", marginBottom: 12 }}>
+            {q.set.map((x) => (
+              <button key={x.w} onClick={() => speak(x.w, { rate: 0.85 })}
+                style={{ fontFamily: "inherit", fontWeight: 800, fontSize: 18, padding: "6px 12px",
+                  borderRadius: 12, cursor: "pointer", color: T.ink,
+                  border: `2px solid ${x.w === q.ans.w ? T.green : "#E0DBF7"}`, background: T.card }}>
+                {x.e ? `${x.e} ` : ""}{x.w}
+              </button>
+            ))}
+          </div>
+          <ChunkyButton color={T.purple} dark={T.purpleDark} onClick={next}>
+            {qNo + 1 >= qs.length ? t("看結果 →") : t("下一題 →")}
+          </ChunkyButton>
+        </div>
+      )}
+
+      <button onClick={() => setLvIdx(null)}
+        style={{ marginTop: 14, fontFamily: "inherit", fontWeight: 700, fontSize: 14,
+          background: "none", border: "none", color: T.sub, cursor: "pointer" }}>{t("← 回關卡")}</button>
+    </div>
+  );
+}
+
 // ---------- 認字快手(Sight Words 闖關版)----------
 // 一關只有 5 個字:先聽熟 → 2~3 選 1 挑戰 → 答錯的字稍後再出現,
 // 直到全部答對,所以永遠會過關,只差拿幾顆星(全對拿皇冠)。
@@ -6272,7 +6565,7 @@ const BACKUP_VERSION = 1;
 // 這些鍵有一半在檔案更後面才宣告,所以要用函式延後取值,不能在模組初始化時就求值
 const backupKeys = () => [
   STARS_KEY, SIGHT_KEY, MATCH_KEY, TRACE_KEY, BOPO_TRACE_KEY,
-  ZH_SIGHT_KEY, NUM_TRACE_KEY, SCHOOL_KEY, SCHOOL_PLAN_KEY, FLASH_KEY, SUBJECT_KEY,
+  ZH_SIGHT_KEY, NUM_TRACE_KEY, SCHOOL_KEY, SCHOOL_PLAN_KEY, FLASH_KEY, PP_KEY, SUBJECT_KEY,
   BOPO_READ_KEY, BOPO_READ_FIXED_KEY, LANG_KEY,
 ];
 
@@ -10303,6 +10596,8 @@ const MENU_GROUPS = [
         tip: "短母音最難,答錯陪她慢慢把三個音分開唸" },
       { mode: "blend", color: "#0FB9B1", dark: "#0A8880", label: "📖 拼讀小火車",
         tip: "看字母亮起、一個一個音拼起來——這是自己讀字的第一步" },
+      { mode: "phonicsplay", color: "#E84393", dark: "#B83275", label: "🔤 Phonics 練習",
+        tip: "短母音、家族字、sh/ch/th、魔法 e 一關一關練;只唸整個字,選項只差一個字母,要看字母才分得出來" },
     ],
   },
   {
@@ -11062,6 +11357,7 @@ canvas { -webkit-user-select: none; user-select: none; -webkit-touch-callout: no
         {mode === "add" && <AddMode speak={speak} addStars={addStars} />}
         {mode === "syllable" && <SyllableMode speak={speak} addStars={addStars} />}
         {mode === "middle" && <MiddleSoundMode speak={speak} addStars={addStars} />}
+        {mode === "phonicsplay" && <PhonicsPracticeMode speak={speak} addStars={addStars} />}
         {mode === "blend" && <BlendMode speak={speak} addStars={addStars} />}
         {mode === "upperlower" && <UpperLowerMode speak={speak} addStars={addStars} />}
         {mode === "preposition" && <PrepositionMode speak={speak} addStars={addStars} />}
