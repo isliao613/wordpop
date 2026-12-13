@@ -974,12 +974,16 @@ const w_ = (w, e = null) => ({ w, e });
 //   字尾:最後一個字母不一樣(cat / cap / can)
 //   進階:sh/ch/th、魔法 e
 // 關卡的 key 沿用舊的(a、i、o、u、e、mix、digraph、magic),已經拿到的星星不會不見。
+// 每一章一個顏色,關卡列表、題目上的位置格子、答完標出來的字母都用同一個顏色,
+// 小朋友還不太識字,看顏色和格子就知道現在是聽開頭、中間還是最後
+// [key, 章名, 給大人看的說明, 顏色, 給小朋友的一句話, 開始前唸出來的中文, 按鈕陰影色]
 const PP_CHAPTERS = [
-  ["first", "🅰️ 字首", "第一個字母不一樣"],
-  ["mid", "🅱️ 字中", "中間的母音不一樣"],
-  ["end", "🔚 字尾", "最後一個字母不一樣"],
-  ["adv", "⭐ 進階", "sh・ch・th、魔法 e"],
+  ["first", "🅰️ 字首", "第一個字母不一樣", "#2D98DA", "聽第一個音", "這一關練字首,仔細聽第一個音", "#1F6E9C"],
+  ["mid", "🅱️ 字中", "中間的母音不一樣", "#E67E22", "聽中間的音", "這一關練字中,仔細聽中間的音", "#B5611A"],
+  ["end", "🔚 字尾", "最後一個字母不一樣", "#27AE60", "聽最後一個音", "這一關練字尾,仔細聽最後一個音", "#1E8449"],
+  ["adv", "⭐ 進階", "sh・ch・th、魔法 e", "#8E44AD", "看清楚每個字母", "這一關是進階練習,看清楚每個字母", "#6C3483"],
 ];
+const ppChapter = (ch) => PP_CHAPTERS.find(([c]) => c === ch);
 const PHONICS_PRACTICE = [
   { key: "a", ch: "first", label: "短 a 家族", hint: "cat・hat・cap", sets: [
     [w_("cat", "🐱"), w_("hat", "🎩"), w_("bat", "🦇"), w_("rat", "🐀")],
@@ -1098,14 +1102,55 @@ function makePhonicsQuestions(level) {
 // 把「和其他選項不一樣」的字母標出來。從前面對齊或從後面對齊,只要有一邊對得上就算一樣:
 // fox / box / ox 只標 f,cat / cot / cut 只標中間,cape / cap / cop 標 a 和魔法 e
 const ppSameAt = (word, i, o) => o[i] === word[i] || o[o.length - (word.length - i)] === word[i];
-function PhonicsWord({ word, others, size = 44 }) {
+// color:不一樣的字母上色;underline:只在不一樣的字母下面畫線、不上色(看字選圖作答前,提示要看哪裡)
+function PhonicsWord({ word, others, size = 44, color = T.pink, underline = false }) {
   return (
     <span style={{ fontSize: size, fontWeight: 800, letterSpacing: 2 }}>
       {[...word].map((ch, i) => {
         const diff = others.some((o) => o !== word && !ppSameAt(word, i, o));
-        return <span key={i} style={{ color: diff ? T.pink : T.ink }}>{ch}</span>;
+        return (
+          <span key={i} style={{
+            color: diff && !underline ? color : T.ink,
+            borderBottom: diff && underline ? `5px solid ${color}` : "5px solid transparent",
+          }}>{ch}</span>
+        );
       })}
     </span>
+  );
+}
+
+// 位置格子:三個選項都一樣的字母照寫,不一樣的位置畫成彩色空格
+// (選項其他字母本來就一樣,所以這不會洩漏答案,只是讓她知道要聽哪裡):□ a t、c □ t、c a □
+function PhonicsSlots({ words, color, fill = null, size = 40 }) {
+  const base = words.reduce((a, b) => (b.length > a.length ? b : a), words[0]);
+  return (
+    <div style={{ display: "flex", gap: 6, justifyContent: "center", margin: "8px 0" }}>
+      {[...base].map((ch, i) => {
+        const slot = words.some((o) => o !== base && !ppSameAt(base, i, o));
+        const shown = slot ? (fill ? fill[i] || "" : "") : ch;
+        return (
+          <span key={i} style={{
+            width: size * 1.1, height: size * 1.35, borderRadius: 12,
+            display: "inline-flex", alignItems: "center", justifyContent: "center",
+            fontSize: size, fontWeight: 800,
+            color: slot ? (fill ? "#fff" : color) : T.ink,
+            background: slot ? (fill ? color : `${color}22`) : "#F6F4FE",
+            border: `3px ${slot && !fill ? "dashed" : "solid"} ${slot ? color : "#E8E4FA"}`,
+          }}>{shown || (slot ? "?" : "")}</span>
+        );
+      })}
+    </div>
+  );
+}
+
+// 章名的色塊:「🅰️ 字首・聽第一個音」
+function PhonicsChapterTag({ ch, big = false }) {
+  const [, title, , color, kid] = ppChapter(ch);
+  return (
+    <span style={{
+      display: "inline-block", background: color, color: "#fff", fontWeight: 800,
+      fontSize: big ? 24 : 15, padding: big ? "8px 18px" : "4px 12px", borderRadius: 999,
+    }}>{t(title)}・{t(kid)}</span>
   );
 }
 
@@ -1117,23 +1162,28 @@ function PhonicsPracticeMode({ speak, addStars }) {
   const [picked, setPicked] = useState(null);
   const [right, setRight] = useState(0);
   const [done, setDone] = useState(false);
+  const [intro, setIntro] = useState(false);
 
   const level = lvIdx === null ? null : PHONICS_PRACTICE[lvIdx];
+  const chap = level ? ppChapter(level.ch) : null;
   const q = qs[qNo];
 
+  // 每一關開始前先說清楚這一關練什麼(畫面+中文語音),按「開始」才出題
   const start = (i) => {
     const l = PHONICS_PRACTICE[i];
     const list = makePhonicsQuestions(l);
     setLvIdx(i); setQs(list); setQNo(0); setPicked(null); setRight(0); setDone(false);
+    setIntro(true);
+    zh(speak, ppChapter(l.ch)[5], { rate: 0.95 });
     speak.prefetchMany?.(l.sets.flat().map((x) => x.w));
   };
 
   // 聽字選拼法:題目一出來就唸;看字選圖:不出聲,讓她自己讀
   useEffect(() => {
-    if (!q || done || q.type !== "listen") return undefined;
+    if (!q || done || intro || q.type !== "listen") return undefined;
     const tm = setTimeout(() => speak(q.ans.w, { rate: 0.8 }), 400);
     return () => clearTimeout(tm);
-  }, [q, done, speak]);
+  }, [q, done, intro, speak]);
 
   const pick = (o) => {
     if (picked || !q) return;
@@ -1170,10 +1220,10 @@ function PhonicsPracticeMode({ speak, addStars }) {
         <p style={{ color: T.sub, fontSize: 14, margin: "0 0 14px", lineHeight: 1.7 }}>
           {t("聽整個字、看字母:選項只差一個字母,要靠「字母和聲音」才分得出來。")}
         </p>
-        {PP_CHAPTERS.map(([ch, title, desc]) => (
-        <div key={ch} style={{ marginBottom: 18 }}>
-        <div style={{ textAlign: "left", margin: "0 0 8px 4px" }}>
-          <span style={{ fontSize: 16, fontWeight: 800, color: T.ink }}>{t(title)}</span>
+        {PP_CHAPTERS.map(([ch, title, desc, color]) => (
+        <div key={ch} style={{ marginBottom: 18, borderLeft: `6px solid ${color}`, paddingLeft: 10 }}>
+        <div style={{ textAlign: "left", margin: "0 0 8px 0" }}>
+          <PhonicsChapterTag ch={ch} />
           <span style={{ fontSize: 13, color: T.sub, fontWeight: 700, marginLeft: 8 }}>{t(desc)}</span>
         </div>
         <div style={{ display: "grid", gap: 10 }}>
@@ -1224,28 +1274,63 @@ function PhonicsPracticeMode({ speak, addStars }) {
     );
   }
 
+  // ----- 這一關練什麼 -----
+  if (intro) {
+    const sample = level.sets[0].slice(0, 3).map((x) => x.w);
+    return (
+      <div style={{ textAlign: "center", padding: "8px 0" }}>
+        <PhonicsChapterTag ch={level.ch} big />
+        <div style={{ color: T.sub, fontWeight: 700, fontSize: 15, margin: "10px 0 2px" }}>{t(level.label)}</div>
+        <div style={{ background: T.card, borderRadius: 22, padding: "16px 12px", margin: "14px 0",
+          boxShadow: "0 5px 0 #E0DBF7", border: `4px solid ${chap[3]}` }}>
+          <PhonicsSlots words={sample} color={chap[3]} size={46} />
+          <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap", marginTop: 10 }}>
+            {sample.map((w) => (
+              <button key={w} onClick={() => speak(w, { rate: 0.85 })}
+                style={{ fontFamily: "inherit", fontWeight: 800, fontSize: 22, padding: "6px 14px",
+                  borderRadius: 12, cursor: "pointer", border: "2px solid #E0DBF7", background: T.card, color: T.ink }}>
+                <PhonicsWord word={w} others={sample} size={22} color={chap[3]} />
+              </button>
+            ))}
+          </div>
+          <div style={{ color: T.sub, fontSize: 14, marginTop: 10 }}>
+            {level.ch === "adv" ? t("上色的是不一樣的字母") : tf("上色的格子就是{0}", t(chap[1]).replace(/^\S+\s/, ""))}
+          </div>
+        </div>
+        <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
+          <ChunkyButton color={chap[3]} dark={chap[6]} onClick={() => setIntro(false)}>{t("開始 ▶")}</ChunkyButton>
+          <ChunkyButton color="#B7B2D8" dark="#9A95BF" onClick={() => zh(speak, chap[5], { rate: 0.95 })}>{t("🔊 再聽一次")}</ChunkyButton>
+        </div>
+      </div>
+    );
+  }
+
   // ----- 作答 -----
   const optWords = q.opts.map((o) => o.w);
   const isRight = picked === q.ans.w;
   return (
     <div style={{ textAlign: "center" }}>
-      <div style={{ color: T.sub, fontWeight: 700, fontSize: 14, marginBottom: 10 }}>
-        {tf("{0}・第 {1} / {2} 題", `${t(PP_CHAPTERS.find(([c]) => c === level.ch)[1])}・${t(level.label)}`, qNo + 1, qs.length)}
+      <div style={{ color: T.sub, fontWeight: 700, fontSize: 13, marginBottom: 8 }}>
+        {tf("{0}・第 {1} / {2} 題", t(level.label), qNo + 1, qs.length)}
       </div>
 
-      <div style={{ background: T.card, borderRadius: 22, padding: "18px 14px", marginBottom: 14,
-        boxShadow: "0 5px 0 #E0DBF7" }}>
+      <div style={{ background: T.card, borderRadius: 22, padding: "14px 14px 18px", marginBottom: 14,
+        boxShadow: "0 5px 0 #E0DBF7", border: `4px solid ${chap[3]}` }}>
+        <PhonicsChapterTag ch={level.ch} />
         {q.type === "listen" ? (
           <>
-            <div style={{ fontSize: 15, color: T.sub, fontWeight: 700 }}>{t("👂 聽聽看,是哪一個字?")}</div>
-            <div style={{ fontSize: 50, margin: "4px 0" }}>{picked ? (q.ans.e || "✅") : "👂"}</div>
+            <div style={{ fontSize: 15, color: T.sub, fontWeight: 700, marginTop: 8 }}>{t("👂 聽聽看,是哪一個字?")}</div>
+            <PhonicsSlots words={optWords} color={chap[3]} fill={picked ? q.ans.w : null} />
+            {picked && q.ans.e && <div style={{ fontSize: 40 }}>{q.ans.e}</div>}
             <ChunkyButton color={T.yellow} dark={T.yellowDark} style={{ color: T.ink }}
               onClick={() => speak(q.ans.w, { rate: 0.8 })}>{t("🔊 再聽一次")}</ChunkyButton>
           </>
         ) : (
           <>
-            <div style={{ fontSize: 15, color: T.sub, fontWeight: 700 }}>{t("📖 自己讀讀看,是哪一張圖?")}</div>
-            <div style={{ margin: "6px 0 2px" }}><PhonicsWord word={q.ans.w} others={picked ? optWords : [q.ans.w]} size={56} /></div>
+            <div style={{ fontSize: 15, color: T.sub, fontWeight: 700, marginTop: 8 }}>{t("📖 自己讀讀看,是哪一張圖?")}</div>
+            <div style={{ margin: "6px 0 2px" }}>
+              <PhonicsWord word={q.ans.w} others={optWords} size={56} color={chap[3]} underline={!picked} />
+            </div>
           </>
         )}
       </div>
@@ -1268,7 +1353,7 @@ function PhonicsPracticeMode({ speak, addStars }) {
               }}>
               {q.type === "pic"
                 ? <span style={{ fontSize: 50 }}>{o.e}</span>
-                : <PhonicsWord word={o.w} others={picked ? optWords : [o.w]} size={36} />}
+                : <PhonicsWord word={o.w} others={picked ? optWords : [o.w]} size={36} color={chap[3]} />}
             </button>
           );
         })}
@@ -1280,7 +1365,10 @@ function PhonicsPracticeMode({ speak, addStars }) {
           <div style={{ fontSize: 17, fontWeight: 800, color: isRight ? T.greenDark : "#8A6100" }}>
             {isRight ? t("🎉 答對了!") : tf("是 {0} 喔", q.ans.w)}
           </div>
-          <div style={{ fontSize: 13, color: T.sub, margin: "6px 0 8px" }}>{t("粉紅色是不一樣的字母。同一家的字,點點看:")}</div>
+          <div style={{ fontSize: 13, color: T.sub, margin: "6px 0 8px" }}>
+            {level.ch === "adv" ? t("上色的是不一樣的字母。") : tf("上色的字母就是{0}。", t(chap[1]).replace(/^\S+\s/, ""))}
+            {t("同一組的字,點點看:")}
+          </div>
           <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap", marginBottom: 12 }}>
             {q.set.map((x) => (
               <button key={x.w} onClick={() => speak(x.w, { rate: 0.85 })}
