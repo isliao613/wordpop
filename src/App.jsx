@@ -968,40 +968,52 @@ function QuizMode({ speak, addStars, onExit }) {
 const PP_LEN = 8;
 const PP_KEY = "wordpop-phonics-practice";
 const w_ = (w, e = null) => ({ w, e });
+// 分成四章,看「哪一個位置的字母不一樣」:
+//   字首:第一個字母不一樣(cat / hat / bat)——母音一樣,只聽開頭
+//   字中:中間的母音不一樣(cat / cot / cut)
+//   字尾:最後一個字母不一樣(cat / cap / can)
+//   進階:sh/ch/th、魔法 e
+// 關卡的 key 沿用舊的(a、i、o、u、e、mix、digraph、magic),已經拿到的星星不會不見。
+const PP_CHAPTERS = [
+  ["first", "🅰️ 字首", "第一個字母不一樣"],
+  ["mid", "🅱️ 字中", "中間的母音不一樣"],
+  ["end", "🔚 字尾", "最後一個字母不一樣"],
+  ["adv", "⭐ 進階", "sh・ch・th、魔法 e"],
+];
 const PHONICS_PRACTICE = [
-  { key: "a", label: "短母音 a", hint: "cat・hat・cap", sets: [
+  { key: "a", ch: "first", label: "短 a 家族", hint: "cat・hat・cap", sets: [
     [w_("cat", "🐱"), w_("hat", "🎩"), w_("bat", "🦇"), w_("rat", "🐀")],
     [w_("can", "🥫"), w_("van", "🚐"), w_("man", "👨"), w_("pan", "🍳"), w_("fan")],
     [w_("cap", "🧢"), w_("map", "🗺️"), w_("nap", "😴"), w_("tap", "🚰")],
     [w_("bag", "👜"), w_("tag", "🏷️"), w_("rag")],
   ] },
-  { key: "i", label: "短母音 i", hint: "pig・pin・zip", sets: [
+  { key: "i", ch: "first", label: "短 i 家族", hint: "pig・pin・zip", sets: [
     [w_("pig", "🐷"), w_("dig", "⛏️"), w_("wig"), w_("big")],
     [w_("pin", "📌"), w_("bin", "🗑️"), w_("win", "🏆"), w_("fin")],
     [w_("zip", "🤐"), w_("lip", "👄"), w_("hip"), w_("dip")],
     [w_("kid", "🧒"), w_("lid"), w_("hid")],
   ] },
-  { key: "o", label: "短母音 o", hint: "dog・box・sock", sets: [
+  { key: "o", ch: "first", label: "短 o 家族", hint: "dog・box・sock", sets: [
     [w_("dog", "🐶"), w_("log", "🪵"), w_("hog", "🐗"), w_("fog", "🌫️")],
     [w_("pot", "🍲"), w_("hot", "🔥"), w_("dot", "⚫"), w_("cot")],
     [w_("box", "📦"), w_("fox", "🦊"), w_("ox", "🐂")],
     [w_("sock", "🧦"), w_("lock", "🔒"), w_("rock", "🪨")],
     [w_("mop"), w_("top"), w_("hop")],
   ] },
-  { key: "u", label: "短母音 u", hint: "bug・sun・cup", sets: [
+  { key: "u", ch: "first", label: "短 u 家族", hint: "bug・sun・cup", sets: [
     [w_("bug", "🐛"), w_("mug", "☕"), w_("jug", "🫙"), w_("hug", "🤗"), w_("rug")],
     [w_("sun", "☀️"), w_("run", "🏃"), w_("bun"), w_("fun")],
     [w_("cup", "🥤"), w_("pup", "🐶"), w_("up", "⬆️")],
     [w_("nut", "🥜"), w_("hut", "🛖"), w_("cut", "✂️")],
     [w_("tub", "🛁"), w_("cub"), w_("rub")],
   ] },
-  { key: "e", label: "短母音 e", hint: "bed・hen・net", sets: [
+  { key: "e", ch: "first", label: "短 e 家族", hint: "bed・hen・net", sets: [
     [w_("bed", "🛏️"), w_("red", "🟥"), w_("fed")],
     [w_("hen", "🐔"), w_("pen", "🖊️"), w_("ten", "🔟"), w_("men")],
     [w_("net", "🥅"), w_("jet", "✈️"), w_("wet", "💦"), w_("pet", "🐕")],
     [w_("leg", "🦵"), w_("peg"), w_("beg")],
   ] },
-  { key: "mix", label: "五個短母音大混合", hint: "cat・cot・cut", sets: [
+  { key: "mix", ch: "mid", label: "五個短母音換一換", hint: "cat・cot・cut", sets: [
     [w_("cat", "🐱"), w_("cot"), w_("cut", "✂️")],
     [w_("bag", "👜"), w_("big"), w_("bug", "🐛"), w_("beg")],
     [w_("pan", "🍳"), w_("pen", "🖊️"), w_("pin", "📌")],
@@ -1012,7 +1024,38 @@ const PHONICS_PRACTICE = [
     [w_("bat", "🦇"), w_("bit"), w_("but"), w_("bet")],
     [w_("ten", "🔟"), w_("tin"), w_("tan")],
   ] },
-  { key: "digraph", label: "sh・ch・th", hint: "ship・chip・bath", sets: [
+  { key: "mid2", ch: "mid", label: "短母音換一換 2", hint: "tap・tip・top", sets: [
+    [w_("tap", "🚰"), w_("tip"), w_("top")],
+    [w_("fan"), w_("fin"), w_("fun")],
+    [w_("leg", "🦵"), w_("log", "🪵"), w_("lag")],
+    [w_("cap", "🧢"), w_("cop"), w_("cup", "🥤")],
+    [w_("dig", "⛏️"), w_("dog", "🐶"), w_("dug")],
+    [w_("nut", "🥜"), w_("net", "🥅"), w_("not")],
+    [w_("ham", "🍖"), w_("him"), w_("hum")],
+    [w_("rag"), w_("rig"), w_("rug")],
+  ] },
+  { key: "end1", ch: "end", label: "字尾換一換", hint: "cat・cap・can", sets: [
+    [w_("cat", "🐱"), w_("cap", "🧢"), w_("can", "🥫"), w_("cab", "🚕")],
+    [w_("bed", "🛏️"), w_("beg"), w_("bet")],
+    [w_("pig", "🐷"), w_("pin", "📌"), w_("pit")],
+    [w_("bug", "🐛"), w_("bus", "🚌"), w_("bun"), w_("but")],
+    [w_("map", "🗺️"), w_("mat"), w_("man", "👨"), w_("mad")],
+    [w_("pen", "🖊️"), w_("pet", "🐕"), w_("peg")],
+    [w_("cup", "🥤"), w_("cut", "✂️"), w_("cub")],
+    [w_("hot", "🔥"), w_("hop"), w_("hog", "🐗")],
+  ] },
+  { key: "end2", ch: "end", label: "字尾換一換 2", hint: "ham・hat・has", sets: [
+    [w_("ham", "🍖"), w_("hat", "🎩"), w_("has")],
+    [w_("sun", "☀️"), w_("sub"), w_("sum")],
+    [w_("web", "🕸️"), w_("wet", "💦"), w_("wed")],
+    [w_("rat", "🐀"), w_("ram", "🐏"), w_("ran"), w_("rag")],
+    [w_("bat", "🦇"), w_("bag", "👜"), w_("bad"), w_("ban")],
+    [w_("pan", "🍳"), w_("pad"), w_("pal"), w_("pat")],
+    [w_("lip", "👄"), w_("lid"), w_("lit")],
+    [w_("kid", "🧒"), w_("kit"), w_("kin")],
+    [w_("mug", "☕"), w_("mud"), w_("mum")],
+  ] },
+  { key: "digraph", ch: "adv", label: "sh・ch・th", hint: "ship・chip・bath", sets: [
     [w_("ship", "🚢"), w_("chip", "🍟"), w_("sip")],
     [w_("shop", "🏪"), w_("chop", "🪓"), w_("top")],
     [w_("fish", "🐟"), w_("dish", "🍽️"), w_("wish", "🌠")],
@@ -1022,7 +1065,7 @@ const PHONICS_PRACTICE = [
     [w_("bath", "🛁"), w_("bat", "🦇"), w_("bad")],
     [w_("thin"), w_("chin"), w_("tin")],
   ] },
-  { key: "magic", label: "魔法 e", hint: "cap → cape", sets: [
+  { key: "magic", ch: "adv", label: "魔法 e", hint: "cap → cape", sets: [
     [w_("cape", "🦸"), w_("cap", "🧢"), w_("cop")],
     [w_("kite", "🪁"), w_("kit"), w_("kid", "🧒")],
     [w_("pine", "🌲"), w_("pin", "📌"), w_("pan", "🍳")],
@@ -1127,8 +1170,15 @@ function PhonicsPracticeMode({ speak, addStars }) {
         <p style={{ color: T.sub, fontSize: 14, margin: "0 0 14px", lineHeight: 1.7 }}>
           {t("聽整個字、看字母:選項只差一個字母,要靠「字母和聲音」才分得出來。")}
         </p>
+        {PP_CHAPTERS.map(([ch, title, desc]) => (
+        <div key={ch} style={{ marginBottom: 18 }}>
+        <div style={{ textAlign: "left", margin: "0 0 8px 4px" }}>
+          <span style={{ fontSize: 16, fontWeight: 800, color: T.ink }}>{t(title)}</span>
+          <span style={{ fontSize: 13, color: T.sub, fontWeight: 700, marginLeft: 8 }}>{t(desc)}</span>
+        </div>
         <div style={{ display: "grid", gap: 10 }}>
           {PHONICS_PRACTICE.map((l, i) => {
+            if (l.ch !== ch) return null;
             const s = best[l.key] || 0;
             return (
               <button key={l.key} onClick={() => start(i)}
@@ -1150,6 +1200,8 @@ function PhonicsPracticeMode({ speak, addStars }) {
             );
           })}
         </div>
+        </div>
+        ))}
       </div>
     );
 
@@ -1178,7 +1230,7 @@ function PhonicsPracticeMode({ speak, addStars }) {
   return (
     <div style={{ textAlign: "center" }}>
       <div style={{ color: T.sub, fontWeight: 700, fontSize: 14, marginBottom: 10 }}>
-        {tf("{0}・第 {1} / {2} 題", t(level.label), qNo + 1, qs.length)}
+        {tf("{0}・第 {1} / {2} 題", `${t(PP_CHAPTERS.find(([c]) => c === level.ch)[1])}・${t(level.label)}`, qNo + 1, qs.length)}
       </div>
 
       <div style={{ background: T.card, borderRadius: 22, padding: "18px 14px", marginBottom: 14,
