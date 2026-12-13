@@ -11,7 +11,27 @@ const dataSrc = src.slice(src.indexOf("const w_ = "), src.indexOf("// 出一關�
 const LEVELS = new Function(`${dataSrc}\nreturn PHONICS_PRACTICE;`)();
 const badSets = LEVELS.flatMap((l) => l.sets.filter((s) => s.length < 3 || new Set(s.map((x) => x.w)).size !== s.length)
   .map((s) => `${l.key}:${s.map((x) => x.w).join("/")}`));
-r.check("8 關,每組至少 3 個不重複的字", LEVELS.length === 8 && badSets.length === 0, badSets.join(" "));
+r.check("11 關,每組至少 3 個不重複的字", LEVELS.length === 11 && badSets.length === 0, badSets.join(" "));
+// 每一章的選項真的只差在那個位置
+const commonPrefix = (a, b) => { let i = 0; while (i < a.length && a[i] === b[i]) i++; return i; };
+const commonSuffix = (a, b) => { let i = 0; while (i < a.length && i < b.length && a[a.length - 1 - i] === b[b.length - 1 - i]) i++; return i; };
+const pairOk = {
+  first: (a, b) => { const k = commonSuffix(a, b); return a.length - k <= 1 && b.length - k <= 1; },
+  end: (a, b) => { const k = commonPrefix(a, b); return a.length - k <= 1 && b.length - k <= 1; },
+  mid: (a, b) => a.length === b.length && a[0] === b[0] && a.at(-1) === b.at(-1),
+};
+const wrongPos = [];
+for (const l of LEVELS) {
+  if (!pairOk[l.ch]) continue;
+  for (const set of l.sets) {
+    const ws = set.map((x) => x.w);
+    for (const a of ws) for (const b of ws) if (a !== b && !pairOk[l.ch](a, b)) wrongPos.push(`${l.key}:${a}/${b}`);
+  }
+}
+r.check("字首、字中、字尾每一組都只差在那個位置", wrongPos.length === 0, wrongPos.slice(0, 6).join(" "));
+const chOrder = LEVELS.map((l) => l.ch).join(",");
+r.check("章節順序:字首 5 關、字中 2 關、字尾 2 關、進階 2 關",
+  chOrder === "first,first,first,first,first,mid,mid,end,end,adv,adv");
 
 const chromium = await getChromium();
 const browser = await chromium.launch(launchOpts());
@@ -33,7 +53,7 @@ await page.waitForTimeout(500);
 await clickByText(page, /^🔤 Phonics 練習$/);
 await page.waitForTimeout(500);
 let txt = await body();
-r.check("關卡列表有 8 關", ["短母音 a", "短母音 i", "短母音 o", "短母音 u", "短母音 e", "五個短母音大混合", "sh・ch・th", "魔法 e"].every((x) => txt.includes(x)));
+r.check("關卡列表分成字首、字中、字尾、進階四章", /🅰️ 字首[\s\S]*短 a 家族[\s\S]*🅱️ 字中[\s\S]*五個短母音換一換[\s\S]*🔚 字尾[\s\S]*字尾換一換[\s\S]*⭐ 進階[\s\S]*魔法 e/.test(txt));
 
 const stray = [], badQ = [], noisyPic = [];
 let sawPic = 0, sawListen = 0, wrongShown = false, levelsDone = 0;
@@ -77,14 +97,14 @@ for (let li = 0; li < LEVELS.length; li++) {
   await clickByText(page, /^回關卡$/);
   await page.waitForTimeout(300);
 }
-r.check("8 關都玩得完", levelsDone === 8, `完成 ${levelsDone}`);
+r.check("11 關都玩得完", levelsDone === 11, `完成 ${levelsDone}`);
 r.check("兩種題型都有出", sawPic > 5 && sawListen > 5, `看字選圖 ${sawPic}、聽字選拼法 ${sawListen}`);
 r.check("每題 3 個不同的選項,都是這一關的字;看字選圖的圖都對", badQ.length === 0, badQ.slice(0, 4).join(" | "));
 r.check("看字選圖出題時不出聲", noisyPic.length === 0, noisyPic.join(" "));
 r.check("只唸這一關的整個字,沒有單獨的字母或字母音", stray.length === 0, stray.slice(0, 5).join(" "));
 r.check("答錯會說「是 ○○ 喔」", wrongShown);
 txt = await body();
-r.check("關卡列表記得拿到的星星", (txt.match(/⭐|👑/g) || []).length >= 8);
+r.check("關卡列表記得拿到的星星", (txt.match(/⭐|👑/g) || []).length >= 12);
 
 await page.evaluate(() => localStorage.setItem("wordpop-lang", "en"));
 await page.goto(BASE, { waitUntil: "domcontentloaded" });
@@ -92,7 +112,7 @@ await page.waitForTimeout(400);
 await clickByText(page, /^🔤 Phonics Practice$/);
 await page.waitForTimeout(400);
 txt = await body();
-r.check("英文介面翻好了", txt.includes("Short a") && txt.includes("Magic e") && !/[一-鿿]/.test(txt.split("Phonics")[0] + txt.split("hear whole words")[1] || ""));
+r.check("英文介面翻好了", txt.includes("Beginning") && txt.includes("Middle") && txt.includes("End") && txt.includes("Magic e") && !/[一-鿿]/.test(txt.split("Phonics")[0] + txt.split("hear whole words")[1] || ""));
 
 r.check("沒有 JS 錯誤", errs.length === 0, errs.slice(0, 2).join(" | "));
 await browser.close();
