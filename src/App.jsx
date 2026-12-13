@@ -984,6 +984,11 @@ const PP_CHAPTERS = [
   ["adv", "⭐ 進階", "sh・ch・th、魔法 e", "#8E44AD", "看清楚每個字母", "這一關是進階練習,看清楚每個字母", "#6C3483"],
 ];
 const ppChapter = (ch) => PP_CHAPTERS.find(([c]) => c === ch);
+// 開始前的說明:中文介面用中文語音唸,英文介面用英文語音唸(都是完整的句子,唸得準)
+const sayPhonicsIntro = (speak, ch) => {
+  const line = ppChapter(ch)[5];
+  return LANG === "en" ? speak(t(line), { rate: 0.9 }) : zh(speak, line, { rate: 0.95 });
+};
 const PHONICS_PRACTICE = [
   { key: "a", ch: "first", label: "短 a 家族", hint: "cat・hat・cap", sets: [
     [w_("cat", "🐱"), w_("hat", "🎩"), w_("bat", "🦇"), w_("rat", "🐀")],
@@ -1174,7 +1179,7 @@ function PhonicsPracticeMode({ speak, addStars }) {
     const list = makePhonicsQuestions(l);
     setLvIdx(i); setQs(list); setQNo(0); setPicked(null); setRight(0); setDone(false);
     setIntro(true);
-    zh(speak, ppChapter(l.ch)[5], { rate: 0.95 });
+    sayPhonicsIntro(speak, l.ch);
     speak.prefetchMany?.(l.sets.flat().map((x) => x.w));
   };
 
@@ -1299,7 +1304,7 @@ function PhonicsPracticeMode({ speak, addStars }) {
         </div>
         <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
           <ChunkyButton color={chap[3]} dark={chap[6]} onClick={() => setIntro(false)}>{t("開始 ▶")}</ChunkyButton>
-          <ChunkyButton color="#B7B2D8" dark="#9A95BF" onClick={() => zh(speak, chap[5], { rate: 0.95 })}>{t("🔊 再聽一次")}</ChunkyButton>
+          <ChunkyButton color="#B7B2D8" dark="#9A95BF" onClick={() => sayPhonicsIntro(speak, level.ch)}>{t("🔊 再聽一次")}</ChunkyButton>
         </div>
       </div>
     );

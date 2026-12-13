@@ -55,7 +55,9 @@ await page.waitForTimeout(500);
 let txt = await body();
 r.check("關卡列表分成字首、字中、字尾、進階四章", /🅰️ 字首[\s\S]*短 a 家族[\s\S]*🅱️ 字中[\s\S]*五個短母音換一換[\s\S]*🔚 字尾[\s\S]*字尾換一換[\s\S]*⭐ 進階[\s\S]*魔法 e/.test(txt));
 
-const stray = [], badQ = [], noisyPic = [];
+const stray = [], badQ = [], noisyPic = [], introBad = [], tagMissing = [], slotBad = [];
+const CH_TAG = { first: "字首・聽第一個音", mid: "字中・聽中間的音", end: "字尾・聽最後一個音", adv: "進階・看清楚每個字母" };
+const CH_SAY = { first: "這一關練字首", mid: "這一關練字中", end: "這一關練字尾", adv: "這一關是進階練習" };
 let sawPic = 0, sawListen = 0, wrongShown = false, levelsDone = 0;
 for (let li = 0; li < LEVELS.length; li++) {
   const level = LEVELS[li];
@@ -65,9 +67,27 @@ for (let li = 0; li < LEVELS.length; li++) {
   await page.evaluate((label) => {
     [...document.querySelectorAll("#root button")].find((b) => b.innerText.includes(label)).click();
   }, level.label);
+  // 每一關開始前的說明:章名色塊 + 位置格子 + 唸出這一關練什麼
+  await page.waitForTimeout(400);
+  txt = await body();
+  const tag = CH_TAG[level.ch];
+  const introSaid = (await spoken()).join("");
+  if (!txt.includes(tag) || !txt.includes("開始 ▶") || !introSaid.includes(CH_SAY[level.ch])) introBad.push(level.key);
+  await clickByText(page, /^開始 ▶$/);
+  await page.evaluate(() => { window.__spoken = []; });
   for (let qn = 0; qn < 8; qn++) {
     await page.waitForTimeout(700);
     txt = await body();
+    if (!txt.includes(tag)) tagMissing.push(`${level.key}#${qn + 1}`);
+    // 聽字選拼法:位置格子裡的「?」要剛好在那一章的位置
+    if (txt.includes("聽聽看,是哪一個字") && level.ch !== "adv") {
+      const slots = await page.evaluate(() => [...document.querySelectorAll("#root span")]
+        .filter((e) => /^(\?|[a-z])$/.test(e.innerText.trim()) && e.style.borderRadius === "12px")
+        .map((e) => e.innerText.trim()).join(""));
+      const qpos = slots.indexOf("?");
+      const okPos = level.ch === "first" ? qpos === 0 : level.ch === "end" ? qpos === slots.length - 1 : qpos > 0 && qpos < slots.length - 1;
+      if (!okPos || (slots.match(/\?/g) || []).length !== 1) slotBad.push(`${level.key}#${qn + 1}:${slots}`);
+    }
     const opts = await options();
     if (opts.length !== 3 || new Set(opts.map((o) => o.w)).size !== 3 || !opts.every((o) => words.has(o.w)))
       badQ.push(`${level.key}#${qn + 1}:${opts.map((o) => o.w).join("/")}`);
@@ -98,6 +118,9 @@ for (let li = 0; li < LEVELS.length; li++) {
   await page.waitForTimeout(300);
 }
 r.check("11 關都玩得完", levelsDone === 11, `完成 ${levelsDone}`);
+r.check("每一關開始前都有說明(章名色塊、開始鍵,並唸出這一關練什麼)", introBad.length === 0, introBad.join(" "));
+r.check("每一題都看得到這一章的色塊(字首/字中/字尾)", tagMissing.length === 0, tagMissing.slice(0, 4).join(" "));
+r.check("位置格子的「?」在對的位置(字首在第一格、字中在中間、字尾在最後一格)", slotBad.length === 0, slotBad.slice(0, 4).join(" "));
 r.check("兩種題型都有出", sawPic > 5 && sawListen > 5, `看字選圖 ${sawPic}、聽字選拼法 ${sawListen}`);
 r.check("每題 3 個不同的選項,都是這一關的字;看字選圖的圖都對", badQ.length === 0, badQ.slice(0, 4).join(" | "));
 r.check("看字選圖出題時不出聲", noisyPic.length === 0, noisyPic.join(" "));
