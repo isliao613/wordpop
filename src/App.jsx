@@ -107,8 +107,7 @@ function encodeNormalizedWav(buf, gain, start, dur) {
 
 // 產生一小段靜音 WAV(data URI),用來在手勢當下「祝福」Audio 元件
 // (iOS 規定:元件要在手勢裡播過一次,之後才能由程式播放)
-function makeSilentWavURI() {
-  const n = 256, sr = 22050;
+function makeSilentWavURI(n = 256, sr = 22050) {
   const b = new Uint8Array(44 + n * 2);
   const dv = new DataView(b.buffer);
   const w = (o, s) => { for (let i = 0; i < s.length; i++) b[o + i] = s.charCodeAt(i); };
@@ -146,6 +145,10 @@ function useSpeech() {
   const srcRef = useRef(null);     // 正在播的 BufferSource
   const blessedRef = useRef(null); // 手勢裡祝福過的共用 Audio 元件(iOS 播放用)
   const audioRef = useRef(null);
+  // iPhone 震動模式:合成語音說話時,同時播一段循環的靜音音檔,
+  // 讓頁面的音訊維持在「媒體播放」狀態(不受側邊靜音開關影響)
+  const keepRef = useRef(null);
+  const keepTimerRef = useRef(0);
 
   useEffect(() => {
     const pick = () => {
@@ -197,6 +200,23 @@ function useSpeech() {
     };
   }, []);
 
+  const stopKeep = useCallback(() => {
+    clearTimeout(keepTimerRef.current);
+    try { keepRef.current?.pause(); } catch { /* ignore */ }
+  }, []);
+  const startKeep = useCallback((text) => {
+    const a = keepRef.current;
+    if (!IS_IOS || !a) return;
+    try {
+      a.currentTime = 0;
+      const pr = a.play();
+      if (pr && pr.catch) pr.catch(() => {});
+    } catch { /* ignore */ }
+    // 保險:萬一合成語音的結束事件沒來,也不要一直在背景播
+    clearTimeout(keepTimerRef.current);
+    keepTimerRef.current = setTimeout(stopKeep, Math.min(30000, 2500 + String(text).length * 250));
+  }, [stopKeep]);
+
   const ttsSpeak = useCallback((text, { rate = 0.85, onEnd, lang } = {}) => {
     const ss = window.speechSynthesis;
     if (!ss) return;
@@ -208,10 +228,12 @@ function useSpeech() {
     u.volume = 1;
     const v = zh ? zhVoiceRef.current : voiceRef.current;
     if (v) u.voice = v;
-    if (onEnd) u.onend = onEnd;
+    u.onend = () => { stopKeep(); if (onEnd) onEnd(); };
+    u.onerror = () => stopKeep();
+    startKeep(text);
     ss.speak(u);
     try { ss.resume(); } catch { /* 部分瀏覽器 cancel 後會卡 paused */ }
-  }, []);
+  }, [startKeep, stopKeep]);
 
   const getCtx = useCallback(() => {
     if (!ctxRef.current) {
@@ -244,6 +266,22 @@ function useSpeech() {
           const a = new Audio(makeSilentWavURI());
           a.play().then(() => a.pause()).catch(() => {});
           blessedRef.current = a;
+        } catch { /* ignore */ }
+      }
+      // iPhone 震動模式也要有聲音:把頁面的音訊類型設成「媒體播放」(iOS 17 以上的 Safari 才有),
+      // 預設的 ambient 會被側邊靜音開關消音。副作用:和影片 App 一樣,會暫停其他 App 正在放的音樂
+      try {
+        if (navigator.audioSession && navigator.audioSession.type !== "playback")
+          navigator.audioSession.type = "playback";
+      } catch { /* 不支援就算了 */ }
+      // 合成語音說話時要同時播的靜音音檔,也要在手勢裡先祝福過,之後才能由程式播放
+      if (IS_IOS && !keepRef.current) {
+        try {
+          const k = new Audio(makeSilentWavURI(8000, 8000));   // 1 秒靜音,循環播放
+          k.loop = true;
+          k.setAttribute("playsinline", "");
+          k.play().then(() => k.pause()).catch(() => {});
+          keepRef.current = k;
         } catch { /* ignore */ }
       }
       // 部分瀏覽器 cancel 後合成引擎會卡在 paused
@@ -384,6 +422,7 @@ function useSpeech() {
   // 免得查得比較慢的那一筆在下一個字、或在麥克風收音時才突然冒出來
   const genRef = useRef(0);
   const halt = useCallback(() => {
+    stopKeep();
     // 停掉正在播的(增益快速滑到 0 再停,避免「喀」一聲)
     const ss = window.speechSynthesis;
     if (ss && (ss.speaking || ss.pending)) ss.cancel();
@@ -407,7 +446,7 @@ function useSpeech() {
       audioRef.current.onended = null;
       audioRef.current.pause();
     }
-  }, []);
+  }, [stopKeep]);
 
   const speak = useCallback(
     async (text, { rate = 0.85, onEnd, lang } = {}) => {
@@ -11244,6 +11283,28 @@ canvas { -webkit-user-select: none; user-select: none; -webkit-touch-callout: no
                 </div>
                 <div style={{ fontSize: 12, color: "#B7B2D8", marginTop: 10, lineHeight: 1.7 }}>
                   {t("連一般中文詞都不像中文 → 裝置缺中文語音。只有注音符號那個怪 → 選「唸代表字」。")}
+                </div>
+                <div style={{ borderTop: "2px dashed #E0DBF7", marginTop: 12, paddingTop: 10 }}>
+                  <div style={{ fontSize: 13, color: T.sub, fontWeight: 700, lineHeight: 1.7 }}>
+                    {t("📳 iPhone 震動模式測試:把側邊開關切到靜音(看得到橘色),三個都按按看")}
+                  </div>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
+                    {[
+                      [t("中文語音"), () => zh(speak, "你好,我們來玩遊戲", { rate: 1 })],
+                      [t("英文語音"), () => speak("Great job!", { rate: 1 })],
+                      [t("真人錄音"), () => speak("apple", { rate: 1 })],
+                    ].map(([label, fn]) => (
+                      <button key={label} onClick={fn}
+                        style={{
+                          fontFamily: "inherit", fontWeight: 700, fontSize: 14,
+                          padding: "8px 12px", borderRadius: 14, cursor: "pointer",
+                          border: "2px solid #E0DBF7", background: "#F6F4FE", color: T.ink,
+                        }}>🔊 {label}</button>
+                    ))}
+                  </div>
+                  <div style={{ fontSize: 12, color: "#B7B2D8", marginTop: 8, lineHeight: 1.7 }}>
+                    {t("震動模式下哪一個沒聲音,告訴開發者是哪一個。")}
+                  </div>
                 </div>
                 <div style={{ display: "flex", gap: 6, marginTop: 12, alignItems: "center", flexWrap: "wrap" }}>
                   <span style={{ fontSize: 13, color: T.sub, fontWeight: 700 }}>{t("注音怎麼唸:")}</span>

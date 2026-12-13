@@ -659,6 +659,12 @@ export const EN = {
   "🫧 數字泡泡": "🫧 Number Bubbles",
   "🫧 注音泡泡": "🫧 Bopomofo Bubbles",
 
+  // iPhone 震動模式
+  "📳 iPhone 震動模式測試:把側邊開關切到靜音(看得到橘色),三個都按按看": "📳 iPhone silent-mode test: flip the side switch to silent (orange showing), then try all three",
+  "中文語音": "Chinese voice",
+  "英文語音": "English voice",
+  "真人錄音": "Human recording",
+  "震動模式下哪一個沒聲音,告訴開發者是哪一個。": "If one stays silent in silent mode, tell the developer which one.",
   // Phonics 練習
   "🔤 Phonics 練習": "🔤 Phonics Practice",
   "短母音、家族字、sh/ch/th、魔法 e 一關一關練;只唸整個字,選項只差一個字母,要看字母才分得出來": "Short vowels, word families, sh/ch/th and magic e, level by level. Only whole words are spoken and the choices differ by one letter, so she has to use the letters.",
