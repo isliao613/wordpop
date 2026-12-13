@@ -45,7 +45,11 @@ export const stubSpeech = () => {
 };
 
 /* 只讓 localhost 通過:外部字型和發音檔在 CI 通常連不出去,
- * 擋掉才不會每個測試都在等 timeout。 */
+ * 擋掉才不會每個測試都在等 timeout。
+ * 注意:Service Worker 自己發出的請求「不會」經過 page.route,
+ * 所以除了 offline.mjs,每個測試開頁面時都要加 serviceWorkers: "block"——
+ * 不然網路通的時候,SW 會去抓真人發音檔,語音走 <audio> 而不是合成語音,
+ * 測試就看不到 window.__spoken 裡的字。 */
 export const onlyLocal = (page) =>
   page.route("**/*", (r) => r.request().url().startsWith(new URL(BASE).origin)
     ? r.continue() : r.abort());

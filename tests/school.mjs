@@ -4,7 +4,7 @@ import { getChromium, launchOpts, BASE, stubSpeech, onlyLocal, makeReporter, cli
 const r = makeReporter("school");
 const chromium = await getChromium();
 const browser = await chromium.launch(launchOpts());
-const page = await browser.newPage({ viewport: { width: 400, height: 1100 } });
+const page = await browser.newPage({ serviceWorkers: "block", viewport: { width: 400, height: 1100 } });
 const errs = [];
 page.on("pageerror", (e) => errs.push(String(e)));
 await onlyLocal(page);

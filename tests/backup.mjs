@@ -5,7 +5,7 @@ import { getChromium, launchOpts, BASE, stubSpeech, onlyLocal, makeReporter } fr
 const r = makeReporter("backup");
 const chromium = await getChromium();
 const browser = await chromium.launch(launchOpts());
-const ctx = await browser.newContext({ acceptDownloads: true });
+const ctx = await browser.newContext({ acceptDownloads: true, serviceWorkers: "block" });
 const page = await ctx.newPage();
 const errs = [];
 page.on("pageerror", (e) => errs.push(String(e)));

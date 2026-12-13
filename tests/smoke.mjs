@@ -5,7 +5,7 @@ import { getChromium, launchOpts, BASE, stubSpeech, onlyLocal, makeReporter, ope
 const r = makeReporter("smoke");
 const chromium = await getChromium();
 const browser = await chromium.launch(launchOpts());
-const page = await browser.newPage({ viewport: { width: 420, height: 1100 } });
+const page = await browser.newPage({ serviceWorkers: "block", viewport: { width: 420, height: 1100 } });
 const errs = [];
 page.on("pageerror", (e) => errs.push(`pageerror: ${e.message}`));
 page.on("console", (m) => {
