@@ -139,7 +139,7 @@ const WORD_BANK = {
     { en: "dress", zh: "洋裝", emoji: "👗" },
     { en: "shoes", zh: "鞋子", emoji: "👟" },
     { en: "socks", zh: "襪子", emoji: "🧦" },
-    { en: "hat", zh: "帽子", emoji: "🧢" },
+    { en: "hat", zh: "帽子", emoji: "👒" },
     { en: "jacket", zh: "外套", emoji: "🧥" },
     { en: "skirt", zh: "裙子", emoji: "🩳" },
     { en: "gloves", zh: "手套", emoji: "🧤" },

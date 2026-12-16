@@ -991,7 +991,7 @@ const sayPhonicsIntro = (speak, ch) => {
 };
 const PHONICS_PRACTICE = [
   { key: "a", ch: "first", label: "短 a 家族", hint: "cat・hat・cap", sets: [
-    [w_("cat", "🐱"), w_("hat", "🎩"), w_("bat", "🦇"), w_("rat", "🐀")],
+    [w_("cat", "🐱"), w_("hat", "👒"), w_("bat", "🦇"), w_("rat", "🐀")],
     [w_("can", "🥫"), w_("van", "🚐"), w_("man", "👨"), w_("pan", "🍳"), w_("fan")],
     [w_("cap", "🧢"), w_("map", "🗺️"), w_("nap", "😴"), w_("tap", "🚰")],
     [w_("bag", "👜"), w_("tag", "🏷️"), w_("rag")],
@@ -1026,7 +1026,7 @@ const PHONICS_PRACTICE = [
     [w_("cat", "🐱"), w_("cot"), w_("cut", "✂️")],
     [w_("bag", "👜"), w_("big"), w_("bug", "🐛"), w_("beg")],
     [w_("pan", "🍳"), w_("pen", "🖊️"), w_("pin", "📌")],
-    [w_("hat", "🎩"), w_("hit"), w_("hot", "🔥"), w_("hut", "🛖")],
+    [w_("hat", "👒"), w_("hit"), w_("hot", "🔥"), w_("hut", "🛖")],
     [w_("bed", "🛏️"), w_("bad"), w_("bud"), w_("bid")],
     [w_("pot", "🍲"), w_("pet", "🐕"), w_("pit")],
     [w_("sock", "🧦"), w_("sack"), w_("sick", "🤒")],
@@ -1054,7 +1054,7 @@ const PHONICS_PRACTICE = [
     [w_("hot", "🔥"), w_("hop"), w_("hog", "🐗")],
   ] },
   { key: "end2", ch: "end", label: "字尾換一換 2", hint: "ham・hat・has", sets: [
-    [w_("ham", "🍖"), w_("hat", "🎩"), w_("has")],
+    [w_("ham", "🍖"), w_("hat", "👒"), w_("has")],
     [w_("sun", "☀️"), w_("sub"), w_("sum")],
     [w_("web", "🕸️"), w_("wet", "💦"), w_("wed")],
     [w_("rat", "🐀"), w_("ram", "🐏"), w_("ran"), w_("rag")],
@@ -1156,6 +1156,66 @@ function PhonicsChapterTag({ ch, big = false }) {
       display: "inline-block", background: color, color: "#fff", fontWeight: 800,
       fontSize: big ? 24 : 15, padding: big ? "8px 18px" : "4px 12px", borderRadius: 999,
     }}>{t(title)}・{t(kid)}</span>
+  );
+}
+
+// ---------- 字首 / 字中 / 字尾偵探共用 ----------
+// 只出「字母和聲音對得上」的字:開頭不是 sh/ch/th/ph/kn/wr、軟 c/g 或母音;
+// 結尾不是不發音的 e、y、w、h、ng、mb、gh、er…;圖不太像那個字的也不出(圖是提示,不能誤導)
+const POS_WEAK_PIC = new Set(["rectangle", "desk", "table", "come", "wear", "between", "behind", "here",
+  "skirt", "sit", "catch", "close", "count", "in", "out", "on", "glue", "push", "pull", "open", "drink",
+  "sunny", "hungry", "head", "family", "friend", "scissors"]);
+const POS_SIMPLE = (w) => /^[a-z]+$/i.test(w.en) && !POS_WEAK_PIC.has(w.en.toLowerCase());
+const FIRST_POOL = ALL_WORDS.filter((w) => POS_SIMPLE(w) && /^[b-df-hj-np-tv-z]/i.test(w.en)
+  && !/^(sh|ch|th|wh|ph|kn|wr|gn|ce|ci|cy|ge|gi|gy|qu|x)/i.test(w.en));
+const END_POOL = ALL_WORDS.filter((w) => POS_SIMPLE(w) && /[b-df-hj-np-tv-z]$/i.test(w.en)
+  && !/(e|y|w|h|ng|mb|gh|er|ar|or|ur|ir|es|x|r)$/i.test(w.en));
+// 聽起來一樣的字母不能同時當選項(cat 的 C 和 K 都是 /k/)
+const SAME_SOUND = [["C", "K", "Q"]];
+const sameSound = (a, b) => a === b || SAME_SOUND.some((g) => g.includes(a) && g.includes(b));
+
+// 一個字畫成一排格子,要找的位置是彩色虛線框「?」,答完填上答案
+function PositionWord({ word, pos, color, reveal = false }) {
+  const size = Math.min(40, Math.floor(300 / (word.length * 1.25)));
+  return (
+    <div style={{ display: "flex", gap: 4, justifyContent: "center", margin: "8px 0 12px" }}>
+      {[...word].map((ch, i) => {
+        const slot = i === pos;
+        return (
+          <span key={i} style={{
+            width: size * 1.1, height: size * 1.35, borderRadius: 10,
+            display: "inline-flex", alignItems: "center", justifyContent: "center",
+            fontSize: size, fontWeight: 800,
+            color: slot ? (reveal ? "#fff" : color) : T.ink,
+            background: slot ? (reveal ? color : `${color}22`) : "#F6F4FE",
+            border: `3px ${slot && !reveal ? "dashed" : "solid"} ${slot ? color : "#E8E4FA"}`,
+          }}>{slot && !reveal ? "?" : ch}</span>
+        );
+      })}
+    </div>
+  );
+}
+
+// 偵探遊戲開始前的說明:和 Phonics 練習同一套顏色、格子和中文說明
+function PositionIntro({ ch, sample, pos, speak, onStart }) {
+  const chap = ppChapter(ch);
+  useEffect(() => { sayPhonicsIntro(speak, ch); }, [ch, speak]);
+  return (
+    <div style={{ textAlign: "center", padding: "8px 0" }}>
+      <PhonicsChapterTag ch={ch} big />
+      <div style={{ background: T.card, borderRadius: 22, padding: "16px 12px", margin: "14px 0",
+        boxShadow: "0 5px 0 #E0DBF7", border: `4px solid ${chap[3]}` }}>
+        <div style={{ fontSize: 56 }}>{sample.emoji}</div>
+        <PositionWord word={sample.en} pos={pos} color={chap[3]} />
+        <div style={{ color: T.sub, fontSize: 14 }}>
+          {tf("聽整個字,找出{0}那個字母", t(chap[1]).replace(/^\S+\s/, ""))}
+        </div>
+      </div>
+      <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
+        <ChunkyButton color={chap[3]} dark={chap[6]} onClick={onStart}>{t("開始 ▶")}</ChunkyButton>
+        <ChunkyButton color="#B7B2D8" dark="#9A95BF" onClick={() => sayPhonicsIntro(speak, ch)}>{t("🔊 再聽一次")}</ChunkyButton>
+      </div>
+    </div>
   );
 }
 
@@ -3524,16 +3584,16 @@ function CaseMatchMode({ speak, addStars }) {
 
 // ---------- 尾音偵探(這個字的結尾字母)----------
 function makeEndSoundQ() {
-  const pool = ALL_WORDS.filter((w) => /^[a-z]+$/i.test(w.en));
+  const pool = END_POOL;
   const ans = pool[Math.floor(Math.random() * pool.length)];
   const last = ans.en[ans.en.length - 1].toUpperCase();
-  const letters = new Set([last]);
-  while (letters.size < 3) {
+  const letters = [last];
+  while (letters.length < 3) {
     const other = pool[Math.floor(Math.random() * pool.length)];
     const L = other.en[other.en.length - 1].toUpperCase();
-    if (L !== last) letters.add(L);
+    if (!letters.some((l) => sameSound(l, L))) letters.push(L);
   }
-  return { ans, last, options: shuffle([...letters]) };
+  return { ans, last, options: shuffle(letters) };
 }
 
 function EndSoundMode({ speak, addStars }) {
@@ -3543,12 +3603,15 @@ function EndSoundMode({ speak, addStars }) {
   const [q, setQ] = useState(makeEndSoundQ);
   const [picked, setPicked] = useState(null);
   const [done, setDone] = useState(false);
+  const [intro, setIntro] = useState(true);
+  const chap = ppChapter("end");
 
   useEffect(() => {
+    if (intro) return undefined;
     speak.prefetch?.(q.ans.en);
     const t = setTimeout(() => speak(q.ans.en), 400);
     return () => clearTimeout(t);
-  }, [q, speak]);
+  }, [q, speak, intro]);
 
   const pick = (L) => {
     if (picked) return;
@@ -3573,15 +3636,16 @@ function EndSoundMode({ speak, addStars }) {
       </div>
     );
 
+  if (intro)
+    return <PositionIntro ch="end" sample={{ en: "bus", emoji: "🚌" }} pos={2} speak={speak} onStart={() => setIntro(false)} />;
   return (
     <div>
-      <div style={{ color: T.sub, fontWeight: 700, fontSize: 14, marginBottom: 14 }}>{tf("第 {0} / {1} 題・這個字的「結尾字母」是哪一個?🦶", roundNo, TOTAL)}</div>
-      <div style={{ background: T.card, borderRadius: 22, padding: "22px 16px",
-        textAlign: "center", marginBottom: 14, boxShadow: "0 5px 0 #E0DBF7" }}>
+      <div style={{ color: T.sub, fontWeight: 700, fontSize: 14, marginBottom: 14, textAlign: "center" }}>{tf("第 {0} / {1} 題・這個字的「結尾字母」是哪一個?🦶", roundNo, TOTAL)}</div>
+      <div style={{ background: T.card, borderRadius: 22, padding: "14px 16px 22px",
+        textAlign: "center", marginBottom: 14, boxShadow: "0 5px 0 #E0DBF7", border: `4px solid ${chap[3]}` }}>
+        <PhonicsChapterTag ch="end" />
         <div style={{ fontSize: 60 }}>{q.ans.emoji}</div>
-        <div style={{ fontSize: 20, fontWeight: 700, color: T.ink, margin: "6px 0 12px" }}>
-          {picked ? q.ans.en : q.ans.en.slice(0, -1) + "_"}
-        </div>
+        <PositionWord word={q.ans.en} pos={q.ans.en.length - 1} color={chap[3]} reveal={!!picked} />
         <ChunkyButton color={T.yellow} dark={T.yellowDark} onClick={() => speak(q.ans.en)}
           style={{ color: T.ink }}>{t("🔊 再聽一次")}</ChunkyButton>
       </div>
@@ -5061,7 +5125,7 @@ function SyllableMode({ speak, addStars }) {
 // ---------- CVC 短母音字庫(中間的音 + 拼讀共用)----------
 const CVC_WORDS = [
   { en: "cat", emoji: "🐱" }, { en: "dog", emoji: "🐶" }, { en: "pig", emoji: "🐷" },
-  { en: "sun", emoji: "☀️" }, { en: "bus", emoji: "🚌" }, { en: "hat", emoji: "🧢" },
+  { en: "sun", emoji: "☀️" }, { en: "bus", emoji: "🚌" }, { en: "hat", emoji: "👒" },
   { en: "bed", emoji: "🛏️" }, { en: "fox", emoji: "🦊" }, { en: "cup", emoji: "🥤" },
   { en: "bag", emoji: "🎒" }, { en: "box", emoji: "📦" }, { en: "pen", emoji: "🖊️" },
   { en: "hen", emoji: "🐔" }, { en: "bat", emoji: "🦇" }, { en: "net", emoji: "🥅" },
@@ -5084,12 +5148,15 @@ function MiddleSoundMode({ speak, addStars }) {
   const [q, setQ] = useState(makeQ);
   const [picked, setPicked] = useState(null);
   const [done, setDone] = useState(false);
+  const [intro, setIntro] = useState(true);
+  const chap = ppChapter("mid");
 
   useEffect(() => {
+    if (intro) return undefined;
     speak.prefetch?.(q.w.en);
     const t = setTimeout(() => speak(q.w.en, { rate: 0.75 }), 400);
     return () => clearTimeout(t);
-  }, [q, speak]);
+  }, [q, speak, intro]);
 
   const pick = (v) => {
     if (picked) return;
@@ -5113,15 +5180,16 @@ function MiddleSoundMode({ speak, addStars }) {
       </div>
     );
 
+  if (intro)
+    return <PositionIntro ch="mid" sample={{ en: "cat", emoji: "🐱" }} pos={1} speak={speak} onStart={() => setIntro(false)} />;
   return (
     <div style={{ textAlign: "center" }}>
       <div style={{ color: T.sub, fontWeight: 700, fontSize: 14, marginBottom: 12 }}>{tf("第 {0} / {1} 題・中間少了一個音,是哪個母音?", roundNo, TOTAL)}</div>
-      <div style={{ background: T.card, borderRadius: 22, padding: "18px 16px",
-        marginBottom: 14, boxShadow: "0 5px 0 #E0DBF7" }}>
+      <div style={{ background: T.card, borderRadius: 22, padding: "14px 16px 18px",
+        marginBottom: 14, boxShadow: "0 5px 0 #E0DBF7", border: `4px solid ${chap[3]}` }}>
+        <PhonicsChapterTag ch="mid" />
         <div style={{ fontSize: 60 }}>{q.w.emoji}</div>
-        <div style={{ fontSize: 40, fontWeight: 700, color: T.ink, letterSpacing: 4, margin: "4px 0 10px" }}>
-          {q.w.en[0]}<span style={{ color: picked ? T.greenDark : "#C9C4E8" }}>{picked ? q.v : "_"}</span>{q.w.en[2]}
-        </div>
+        <PositionWord word={q.w.en} pos={1} color={chap[3]} reveal={!!picked} />
         <ChunkyButton color={T.yellow} dark={T.yellowDark} onClick={() => speak(q.w.en, { rate: 0.7 })}
           style={{ color: T.ink }}>{t("🔊 再聽一次")}</ChunkyButton>
       </div>
@@ -9507,15 +9575,15 @@ function NumWriteMode({ speak, addStars }) {
 
 // ---------- 首音偵探(音素覺察)----------
 function makeSoundQ() {
-  const pool = ALL_WORDS.filter((w) => /^[a-z]+$/i.test(w.en));
+  const pool = FIRST_POOL;
   const ans = pool[Math.floor(Math.random() * pool.length)];
   const first = ans.en[0].toUpperCase();
-  const letters = new Set([first]);
-  while (letters.size < 3) {
+  const letters = [first];
+  while (letters.length < 3) {
     const other = pool[Math.floor(Math.random() * pool.length)].en[0].toUpperCase();
-    if (other !== first) letters.add(other);
+    if (!letters.some((l) => sameSound(l, other))) letters.push(other);
   }
-  return { ans, options: shuffle([...letters]) };
+  return { ans, options: shuffle(letters) };
 }
 
 function FirstSoundMode({ speak, addStars }) {
@@ -9525,12 +9593,15 @@ function FirstSoundMode({ speak, addStars }) {
   const [q, setQ] = useState(() => makeSoundQ());
   const [picked, setPicked] = useState(null);
   const [done, setDone] = useState(false);
+  const [intro, setIntro] = useState(true);
+  const chap = ppChapter("first");
 
   useEffect(() => {
+    if (intro) return undefined;
     speak.prefetch?.(q.ans.en);
     const t = setTimeout(() => speak(q.ans.en), 400);
     return () => clearTimeout(t);
-  }, [q, speak]);
+  }, [q, speak, intro]);
 
   const pick = (L) => {
     if (picked) return;
@@ -9555,15 +9626,16 @@ function FirstSoundMode({ speak, addStars }) {
       </div>
     );
 
+  if (intro)
+    return <PositionIntro ch="first" sample={{ en: "dog", emoji: "🐶" }} pos={0} speak={speak} onStart={() => setIntro(false)} />;
   return (
     <div>
-      <div style={{ color: T.sub, fontWeight: 700, fontSize: 14, marginBottom: 14 }}>{tf("第 {0} / {1} 題・這個字的「開頭字母」是哪一個?🕵️", round, TOTAL)}</div>
-      <div style={{ background: T.card, borderRadius: 22, padding: "22px 16px",
-        textAlign: "center", marginBottom: 14, boxShadow: "0 5px 0 #E0DBF7" }}>
+      <div style={{ color: T.sub, fontWeight: 700, fontSize: 14, marginBottom: 14, textAlign: "center" }}>{tf("第 {0} / {1} 題・這個字的「開頭字母」是哪一個?🕵️", round, TOTAL)}</div>
+      <div style={{ background: T.card, borderRadius: 22, padding: "14px 16px 22px",
+        textAlign: "center", marginBottom: 14, boxShadow: "0 5px 0 #E0DBF7", border: `4px solid ${chap[3]}` }}>
+        <PhonicsChapterTag ch="first" />
         <div style={{ fontSize: 60 }}>{q.ans.emoji}</div>
-        <div style={{ fontSize: 20, fontWeight: 700, color: T.ink, margin: "6px 0 12px" }}>
-          {picked ? q.ans.en : "_" + q.ans.en.slice(1)}
-        </div>
+        <PositionWord word={q.ans.en} pos={0} color={chap[3]} reveal={!!picked} />
         <ChunkyButton color={T.yellow} dark={T.yellowDark} onClick={() => speak(q.ans.en)}
           style={{ color: T.ink }}>{t("🔊 再聽一次")}</ChunkyButton>
       </div>
@@ -10744,10 +10816,6 @@ const MENU_GROUPS = [
     items: [
       { mode: "quiz", color: T.pink, dark: "#D14B7D", label: "🎯 聽力挑戰",
         tip: "答錯不用急著解釋,讓她按「再聽一次」自己修正" },
-      { mode: "sound", color: "#9B59D0", dark: "#7A3FAC", label: "🕵️ 首音偵探",
-        tip: "答對後加碼問:還有什麼字也是這個字母開頭?" },
-      { mode: "endsound", color: "#6C7A89", dark: "#4B5560", label: "🦶 尾音偵探",
-        tip: "結尾音比開頭音難,先玩熟首音偵探再來挑戰" },
       { mode: "rhyme", color: "#2E86DE", dark: "#1F5FA8", label: "🚂 押韻火車",
         tip: "答對時指著粉紅色字尾唸:「cat、hat 屁股一樣!」" },
       { mode: "bubble", color: "#45AAF2", dark: "#2D87C7", label: "🫧 單字泡泡",
@@ -10776,10 +10844,14 @@ const MENU_GROUPS = [
     items: [
       { mode: "syllable", color: "#00A8A8", dark: "#007878", label: "👏 音節拍拍",
         tip: "跟她一起拍手數音節:ba-na-na 拍三下!" },
-      { mode: "middle", color: "#7D5FFF", dark: "#5A43C4", label: "🅰️ 中間的音",
-        tip: "短母音最難,答錯陪她慢慢把三個音分開唸" },
       { mode: "blend", color: "#0FB9B1", dark: "#0A8880", label: "📖 拼讀小火車",
         tip: "看字母亮起、一個一個音拼起來——這是自己讀字的第一步" },
+      { mode: "sound", color: "#2D98DA", dark: "#1F6E9C", label: "🅰️ 字首偵探",
+        tip: "聽整個字、看圖,找出開頭的字母;只出字母和聲音對得上的字(不會有 knee、phone 這種)" },
+      { mode: "middle", color: "#E67E22", dark: "#B5611A", label: "🅱️ 字中偵探",
+        tip: "cat、dog 這種三個字母的字,找出中間的母音;短母音最難,答錯陪她慢慢把三個音分開唸" },
+      { mode: "endsound", color: "#27AE60", dark: "#1E8449", label: "🔚 字尾偵探",
+        tip: "聽整個字、看圖,找出結尾的字母;只出字母和聲音對得上的字(不會有 snake、cow 這種)" },
       { mode: "phonicsplay", color: "#E84393", dark: "#B83275", label: "🔤 Phonics 練習",
         tip: "短母音、家族字、sh/ch/th、魔法 e 一關一關練;只唸整個字,選項只差一個字母,要看字母才分得出來" },
     ],
